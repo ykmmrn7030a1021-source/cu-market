@@ -1,1 +1,3 @@
-{ "CFBundleDisplayName": "銅相場" }
+{
+  "ios": { "CFBundleDisplayName": "銅相場" }
+}
