@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "updatedAt": null,
+ "latest": null,
+ "history": [],
+ "usage": { "month": "", "calls": 0, "limit": 200 },
+ "attribution": "Metal prices by MetalCharts (https://metalcharts.org)"
+}
