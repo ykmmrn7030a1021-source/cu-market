@@ -1,22 +1,28 @@
 {
  "version": 1,
- "updatedAt": "2026-12-10T14:57:44.093Z",
+ "updatedAt": "2026-12-11T11:56:29.307Z",
  "latest": {
-  "at": "2026-12-10T14:57:40.504Z",
-  "jpyPerKg": 1967.8,
-  "usdPerLb": 5.5375,
-  "usdJpy": 161.19,
-  "fxDate": "2026-12-09",
+  "at": "2026-12-11T11:56:02.715Z",
+  "jpyPerKg": 1947.4,
+  "usdPerLb": 5.4797,
+  "usdJpy": 161.2,
+  "fxDate": "2026-12-10",
   "exchange": "COMEX",
   "stale": false,
-  "change": 5.7,
-  "changePct": 0.29,
+  "change": -20.4,
+  "changePct": -1.04,
   "prevClose": {
-   "at": "2026-12-09T12:11:42.071Z",
-   "jpyPerKg": 1962.1
+   "at": "2026-12-10T14:57:40.504Z",
+   "jpyPerKg": 1967.8
   }
  },
  "history": [
+  {
+   "at": "2026-12-11T11:56:02.715Z",
+   "jpyPerKg": 1947.4,
+   "usdPerLb": 5.4797,
+   "usdJpy": 161.2
+  },
   {
    "at": "2026-12-10T14:57:40.504Z",
    "jpyPerKg": 1967.8,
@@ -80,7 +86,7 @@
  ],
  "usage": {
   "month": "2026-12",
-  "calls": 10,
+  "calls": 11,
   "limit": 200
  },
  "attribution": "Metal prices by MetalCharts (https://metalcharts.org)"
