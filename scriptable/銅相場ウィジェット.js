@@ -1,4 +1,5 @@
 // 銅相場ウィジェット（iPhone 用・Scriptable アプリで動かします）
+// COMEX銅を円/kgに換算した相場と、JX金属の銅建値を表示します。
 // Apple Developer Program（有料）に入らずに、iPhone のホーム画面に銅相場を出すための方法です。
 // 使い方は README の「iPhone を無料で使う（Scriptable）」を見てください。
 
@@ -70,7 +71,7 @@ function build({ data, failed }) {
   const l = data.latest;
   w.addSpacer(4);
   const price = w.addText(kg(l.jpyPerKg));
-  price.font = Font.boldRoundedSystemFont(30);
+  price.font = Font.boldRoundedSystemFont(data.jx ? 26 : 30);
   price.textColor = C.white;
   price.minimumScaleFactor = 0.6;
   price.lineLimit = 1;
@@ -80,6 +81,32 @@ function build({ data, failed }) {
   unit.textColor = C.soft;
   unit.minimumScaleFactor = 0.7;
   unit.lineLimit = 1;
+
+  // JX金属の銅建値（円/kg）
+  const jx = data.jx;
+  if (jx && jx.price) {
+    w.addSpacer(3);
+    const jr = w.addStack();
+    jr.centerAlignContent();
+    const jl = jr.addText("建値 ");
+    jl.font = Font.semiboldSystemFont(10);
+    jl.textColor = C.copper;
+    const jv = jr.addText(Math.round(jx.price / 1000).toLocaleString("ja-JP"));
+    jv.font = Font.boldSystemFont(13);
+    jv.textColor = C.white;
+    const jc = jx.change;
+    if (jc !== null && jc !== undefined) {
+      const jt = jr.addText(jc === 0 ? " ±0" : ` ${jc > 0 ? "▲" : "▼"}${Math.round(Math.abs(jc) / 1000).toLocaleString("ja-JP")}`);
+      jt.font = Font.boldSystemFont(10);
+      jt.textColor = jc > 0 ? C.up : jc < 0 ? C.down : C.soft;
+    }
+    jr.addSpacer();
+    const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    const [, jm, jd] = jx.date.split("-").map(Number);
+    const jdt = jr.addText(jx.date === today ? "本日改定" : `${jm}/${jd}改定`);
+    jdt.font = Font.systemFont(9);
+    jdt.textColor = jx.date === today ? C.copper : C.soft;
+  }
 
   w.addSpacer();
   const row = w.addStack();
@@ -93,7 +120,7 @@ function build({ data, failed }) {
   at.font = Font.systemFont(10);
   at.textColor = C.soft;
 
-  const credit = w.addText("Metal prices by MetalCharts");
+  const credit = w.addText("Metal prices by MetalCharts / 建値：JX金属");
   credit.font = Font.systemFont(7);
   credit.textColor = C.soft;
   return w;
