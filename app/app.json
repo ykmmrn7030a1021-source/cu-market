@@ -2,7 +2,7 @@
   "expo": {
     "name": "銅相場",
     "slug": "cu-market",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -42,7 +42,7 @@
             {
               "name": "CuMarket",
               "label": "銅相場（円/kg）",
-              "description": "COMEXの銅価格をドル円で換算した円/kgと前日比を表示します",
+              "description": "COMEX銅を円/kgに換算した相場と、JX金属の銅建値を表示します",
               "minWidth": "180dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,

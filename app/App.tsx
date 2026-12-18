@@ -5,9 +5,10 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  MarketData, ageHours, fmtChange, fmtFx, fmtKg, fmtMd, fmtTon, fmtUsd, fmtWhen, sliceDays,
+  MarketData, ageHours, fmtChange, fmtDateJa, fmtFx, fmtJxChange, fmtJxKg, fmtKg, fmtMd, fmtTon, fmtUsd,
+  fmtWhen, fmtYen, sliceDays, todayJst,
 } from './src/market';
-import { ATTRIBUTION_URL } from './src/config';
+import { ATTRIBUTION_URL, JX_URL } from './src/config';
 import { loadCached, refreshWithFallback } from './src/storage';
 import { syncWidgets } from './src/widget/sync';
 import { PriceChart } from './src/PriceChart';
@@ -69,6 +70,9 @@ export function Main({ initial }: { initial?: MarketData } = {}) {
   const chartPoints = useMemo(() => (data ? sliceDays(data.history, range) : []), [data, range]);
   const history = data ? data.history.slice(0, showAll ? 100 : 12) : [];
   const old = l ? ageHours(l.at) > 30 : false;
+  const jx = data?.jx ?? null;
+  const jxToday = jx ? jx.date === todayJst() : false;
+  const [showJxAll, setShowJxAll] = useState(false);
 
   return (
     <View style={{ flex: 1, backgroundColor: T.bg }}>
@@ -147,6 +151,65 @@ export function Main({ initial }: { initial?: MarketData } = {}) {
           </View>
         )}
 
+        {jx && (
+          /* JX金属 銅建値 */
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <Text style={styles.cardTitle}>JX金属 電気銅建値</Text>
+              {jxToday ? (
+                <View style={styles.todayBadge}>
+                  <Text style={styles.todayText}>本日改定</Text>
+                </View>
+              ) : (
+                <Text style={styles.jxDate}>{fmtDateJa(jx.date)} 改定</Text>
+              )}
+            </View>
+            <View style={styles.jxRow}>
+              <Text style={styles.jxPrice}>{fmtYen(jx.price)}</Text>
+              <Text style={styles.jxUnit}>円/トン</Text>
+            </View>
+            <View style={styles.jxSubRow}>
+              <Text style={styles.jxKg}>
+                {fmtJxKg(jx.price)}
+                <Text style={styles.jxKgUnit}> 円/kg</Text>
+              </Text>
+              <View style={[styles.chgChipLight, { backgroundColor: changeBg(jx.change) }]}>
+                <Text style={[styles.chgText, { color: changeColor(jx.change) }]}>{fmtJxChange(jx.change)}</Text>
+              </View>
+            </View>
+            {l && (
+              <Text style={styles.jxDiff}>
+                COMEX換算との差　建値 − 相場 ＝ {(jx.price / 1000 - l.jpyPerKg >= 0 ? '+' : '−') + fmtKg(Math.abs(jx.price / 1000 - l.jpyPerKg))} 円/kg
+              </Text>
+            )}
+            {jx.revisions.length > 1 && (
+              <View style={{ marginTop: 10 }}>
+                {jx.revisions.slice(0, showJxAll ? 30 : 5).map((r, i) => {
+                  const prev = jx.revisions[i + 1];
+                  const c = prev ? r.price - prev.price : null;
+                  return (
+                    <View key={r.date} style={styles.row}>
+                      <Text style={styles.cWhen}>
+                        {r.date.slice(0, 4) !== jx.date.slice(0, 4) ? `${r.date.slice(0, 4)}年` : ''}
+                        {fmtDateJa(r.date)}
+                      </Text>
+                      <Text style={[styles.cKg, { flex: 1.3 }]}>{fmtYen(r.price)}</Text>
+                      <Text style={[styles.cUsd, { color: changeColor(c) }]}>
+                        {c === null ? '' : c === 0 ? '±0' : `${c > 0 ? '▲' : '▼'}${fmtYen(Math.abs(c))}`}
+                      </Text>
+                    </View>
+                  );
+                })}
+                {jx.revisions.length > 5 && (
+                  <Pressable onPress={() => setShowJxAll((v) => !v)} style={styles.more}>
+                    <Text style={styles.moreText}>{showJxAll ? '閉じる' : '改定履歴をもっと見る'}</Text>
+                  </Pressable>
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
         {data && l && (
           <>
             {/* 推移グラフ */}
@@ -211,8 +274,15 @@ export function Main({ initial }: { initial?: MarketData } = {}) {
                 （COMEX 銅先物）
               </Text>
               <Text style={styles.footText}>為替：欧州中央銀行（ECB）の参考レート（1日1回更新）</Text>
+              <Text style={styles.footText}>
+                建値：
+                <Text style={styles.link} onPress={() => Linking.openURL(JX_URL)}>
+                  JX金属「銅建値」
+                </Text>
+                （平日の日中に1時間おきに確認）
+              </Text>
               <Text style={styles.footNote}>
-                平日の日中に約2時間おきに更新します。COMEX（ニューヨーク）の銅価格をドル円で換算した目安で、LME価格やJX金属の銅建値とは一致しません。取引の際は必ず公表元でご確認ください。
+                COMEX相場は平日の日中に約2時間おきに更新します。COMEX（ニューヨーク）の銅価格をドル円で換算した目安で、LME価格やJX金属の銅建値とは一致しません。取引の際は必ず公表元でご確認ください。
               </Text>
             </View>
           </>
@@ -283,6 +353,17 @@ const styles = StyleSheet.create({
   cUsd: { flex: 1, fontSize: 12, color: T.sub, textAlign: 'right', fontVariant: ['tabular-nums'] },
   cFx: { flex: 0.9, fontSize: 12, color: T.sub, textAlign: 'right', fontVariant: ['tabular-nums'] },
   more: { alignItems: 'center', paddingTop: 12 },
+  todayBadge: { backgroundColor: T.copper, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2 },
+  todayText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  jxDate: { fontSize: 12, color: T.sub },
+  jxRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  jxPrice: { fontSize: 32, fontWeight: '800', color: T.text, fontVariant: ['tabular-nums'] },
+  jxUnit: { fontSize: 13, color: T.sub, marginLeft: 4, marginBottom: 7 },
+  jxSubRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  jxKg: { fontSize: 16, fontWeight: '600', color: T.text, fontVariant: ['tabular-nums'] },
+  jxKgUnit: { fontSize: 12, fontWeight: '400', color: T.sub },
+  chgChipLight: { borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
+  jxDiff: { fontSize: 11, color: T.sub, marginTop: 8 },
   moreText: { color: T.hero, fontSize: 14, fontWeight: '600' },
   footer: { paddingHorizontal: 22, paddingTop: 20, gap: 4 },
   footText: { fontSize: 12, color: T.sub },
