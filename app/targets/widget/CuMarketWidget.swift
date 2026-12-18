@@ -70,6 +70,35 @@ private struct ChangeChip: View {
     }
 }
 
+/// JX建値の1行（紺の背景の上）
+private struct JxRow: View {
+    let jx: CuJx
+    var body: some View {
+        HStack(spacing: 3) {
+            Text("建値").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.copper)
+            Text("\(CuMarket.jxKg(jx.price))")
+                .font(.system(size: 13, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+            Text(CuMarket.jxChange(jx.change))
+                .font(.system(size: 10, weight: .bold))
+                .monospacedDigit()
+                .foregroundStyle(jxColor(jx.change))
+            Spacer(minLength: 0)
+            Text(CuMarket.jxDateLabel(jx.date))
+                .font(.system(size: 9))
+                .foregroundStyle(Palette.soft)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private func jxColor(_ c: Double?) -> Color {
+        guard let c = c, c != 0 else { return Palette.soft }
+        return c > 0 ? Color(red: 1.0, green: 0.54, blue: 0.50) : Color(red: 0.54, green: 0.71, blue: 1.0)
+    }
+}
+
 /// 円/kg の推移（折れ線）
 private struct Sparkline: View {
     let values: [Double] // 古い順
@@ -165,7 +194,7 @@ struct CuWidgetView: View {
                 }
                 Spacer(minLength: 2)
                 Text(CuMarket.kg(l.jpyPerKg))
-                    .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .font(.system(size: entry.snapshot?.jx == nil ? 32 : 28, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.white)
                     .lineLimit(1)
@@ -175,6 +204,10 @@ struct CuWidgetView: View {
                     .foregroundStyle(Palette.soft)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                if let jx = entry.snapshot?.jx {
+                    Spacer(minLength: 2)
+                    JxRow(jx: jx)
+                }
                 Spacer(minLength: 2)
                 HStack(spacing: 4) {
                     ChangeChip(change: l.change)
@@ -235,9 +268,15 @@ struct CuWidgetView: View {
                     .font(.headline)
                     .monospacedDigit()
                     .minimumScaleFactor(0.7)
-                Text("前日比 \(changeText(l.change))")
-                    .font(.caption2)
-                    .monospacedDigit()
+                if let jx = entry.snapshot?.jx {
+                    Text("前日比 \(changeText(l.change))　建値 \(CuMarket.jxKg(jx.price))円")
+                        .font(.caption2)
+                        .monospacedDigit()
+                } else {
+                    Text("前日比 \(changeText(l.change))")
+                        .font(.caption2)
+                        .monospacedDigit()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
@@ -248,7 +287,11 @@ struct CuWidgetView: View {
     // ---- ロック画面（1行）----
     @ViewBuilder private var inline: some View {
         if let l = entry.latest {
-            Text("銅 \(CuMarket.kg(l.jpyPerKg))円/kg \(changeText(l.change))")
+            if let jx = entry.snapshot?.jx {
+                Text("銅 \(CuMarket.kg(l.jpyPerKg)) 建値 \(CuMarket.jxKg(jx.price))")
+            } else {
+                Text("銅 \(CuMarket.kg(l.jpyPerKg))円/kg \(changeText(l.change))")
+            }
         } else {
             Text("銅相場 —")
         }
@@ -265,7 +308,7 @@ struct CuMarketWidget: Widget {
             CuWidgetView(entry: entry)
         }
         .configurationDisplayName("銅相場（円/kg）")
-        .description("COMEXの銅価格をドル円で換算した円/kgと前日比を表示します。")
+        .description("COMEXの銅価格をドル円で換算した円/kgと、JX金属の銅建値を表示します。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }

@@ -21,16 +21,25 @@ struct CuLatest: Codable {
     let changePct: Double?
 }
 
+/// JX金属の銅建値（円/トン）
+struct CuJx: Codable {
+    let date: String        // YYYY-MM-DD
+    let price: Double
+    let change: Double?
+}
+
 struct CuFile: Codable {
     let version: Int
     let updatedAt: String?
     let latest: CuLatest?
     let history: [CuPoint]
+    let jx: CuJx?
 }
 
 struct CuSnapshot: Codable {
     let latest: CuLatest
     let history: [CuPoint]   // 新しい順（ウィジェットでは最大60件）
+    let jx: CuJx?
     let fetchedAt: Date
 }
 
@@ -58,7 +67,7 @@ enum CuMarket {
                           userInfo: [NSLocalizedDescriptionKey: "相場データがまだありません"])
         }
         let history = file.history.sorted { $0.at > $1.at }
-        return CuSnapshot(latest: latest, history: Array(history.prefix(60)), fetchedAt: Date())
+        return CuSnapshot(latest: latest, history: Array(history.prefix(60)), jx: file.jx, fetchedAt: Date())
     }
 
     static func loadCache() -> CuSnapshot? {
@@ -118,6 +127,34 @@ enum CuMarket {
         return String(format: "%ld/%ld %ld:%02ld", c.month ?? 0, c.day ?? 0, c.hour ?? 0, c.minute ?? 0)
     }
 
+    /// 建値の円/kg（建値は1,000円/トン単位）2,030
+    static func jxKg(_ pricePerTon: Double) -> String {
+        let f = NumberFormatter()
+        f.numberStyle = .decimal
+        f.locale = Locale(identifier: "ja_JP")
+        f.maximumFractionDigits = 0
+        return f.string(from: NSNumber(value: (pricePerTon / 1000).rounded())) ?? String(Int(pricePerTon / 1000))
+    }
+
+    /// 建値の前回比（円/kg）▲70
+    static func jxChange(_ c: Double?) -> String {
+        guard let c = c else { return "" }
+        if c == 0 { return "±0" }
+        return "\(c > 0 ? "▲" : "▼")\(jxKg(abs(c)))"
+    }
+
+    /// 12/18（建値の改定日）。日本時間の今日なら「本日改定」
+    static func jxDateLabel(_ ymd: String) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = jst
+        let c = cal.dateComponents([.year, .month, .day], from: Date())
+        let today = String(format: "%04ld-%02ld-%02ld", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        if ymd == today { return "本日改定" }
+        let parts = ymd.split(separator: "-")
+        guard parts.count == 3, let m = Int(parts[1]), let d = Int(parts[2]) else { return "" }
+        return "\(m)/\(d)改定"
+    }
+
     /// 価格の時刻から何時間たったか
     static func ageHours(_ iso: String) -> Double {
         guard let d = parseISO(iso) else { return 0 }
@@ -142,6 +179,7 @@ struct CuEntry: TimelineEntry {
         }
         let latest = CuLatest(at: history[0].at, jpyPerKg: 1537.7, usdPerLb: 4.4932, usdJpy: 155.2,
                               fxDate: nil, change: 17.3, changePct: 1.14)
-        return CuEntry(date: base, snapshot: CuSnapshot(latest: latest, history: history, fetchedAt: base), failed: false)
+        let jx = CuJx(date: "2026-12-18", price: 2_030_000, change: 70_000)
+        return CuEntry(date: base, snapshot: CuSnapshot(latest: latest, history: history, jx: jx, fetchedAt: base), failed: false)
     }()
 }
