@@ -1,6 +1,6 @@
 import React from 'react';
 import { FlexWidget, TextWidget } from 'react-native-android-widget';
-import { MarketData, fmtKg, fmtTime, fmtWhen } from '../market';
+import { MarketData, fmtJxKg, fmtKg, fmtMd, fmtTime, fmtWhen, todayJst } from '../market';
 
 type Props = {
   data: MarketData | null;
@@ -20,6 +20,12 @@ const C = {
   down: '#1F5FBF',
   flat: '#555555',
 } as const;
+
+function jxChangeText(c: number | null) {
+  if (c === null) return '';
+  if (c === 0) return '±0';
+  return `${c > 0 ? '▲' : '▼'}${Math.round(Math.abs(c) / 1000).toLocaleString('ja-JP')}`;
+}
 
 function changeText(c: number | null) {
   if (c === null) return '—';
@@ -56,6 +62,9 @@ export function CuMarketWidget({ data, error, loading, width = 250, height = 110
   }
 
   const chg = l.change;
+  const jx = data.jx;
+  // 白い吹き出しの外（紺色の背景）に出すので、明るめの赤・青にする
+  const jxColor = !jx || jx.change === null || jx.change === 0 ? C.soft : jx.change > 0 ? '#FF8A80' : '#8AB4FF';
   const chgColor = chg === null || chg === 0 ? C.flat : chg > 0 ? C.up : C.down;
 
   return (
@@ -83,13 +92,33 @@ export function CuMarketWidget({ data, error, loading, width = 250, height = 110
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         <TextWidget
           text={fmtKg(l.jpyPerKg)}
-          style={{ fontSize: compact ? 26 : 32, color: C.white, fontWeight: 'bold' }}
+          style={{ fontSize: compact ? 22 : jx ? 28 : 32, color: C.white, fontWeight: 'bold' }}
         />
         <TextWidget
           text=" 円/kg"
           style={{ fontSize: compact ? 11 : 13, color: C.soft, marginBottom: compact ? 3 : 5 }}
         />
       </FlexWidget>
+
+      {/* JX建値（円/kg） */}
+      {jx ? (
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent' }}>
+          <TextWidget text={compact ? '建値 ' : 'JX建値 '} style={{ fontSize: compact ? 10 : 11, color: C.copper }} />
+          <TextWidget
+            text={`${fmtJxKg(jx.price)}円/kg`}
+            style={{ fontSize: compact ? 12 : 14, color: C.white, fontWeight: 'bold' }}
+          />
+          <TextWidget
+            text={` ${jxChangeText(jx.change)}`}
+            style={{ fontSize: compact ? 10 : 11, color: jxColor, fontWeight: 'bold' }}
+          />
+          <FlexWidget style={{ flex: 1 }} />
+          <TextWidget
+            text={jx.date === todayJst() ? '本日改定' : `${fmtMd(jx.date)}改定`}
+            style={{ fontSize: 10, color: jx.date === todayJst() ? C.copper : C.soft }}
+          />
+        </FlexWidget>
+      ) : null}
 
       {/* 3行目：前日比・ドル建て・更新 */}
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent' }}>
