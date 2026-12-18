@@ -2,12 +2,12 @@ name: 銅相場の取得
 
 on:
   schedule:
-    # 日本時間の平日 8・10・12・14・16・18・20時ごろ（GitHub の都合で数分〜数十分遅れることがあります）
-    - cron: '0 23 * * 0'           # 月曜 8時
-    - cron: '0 23 * * 1-4'         # 火〜金 8時
-    - cron: '0 1,3,5,7,9,11 * * 1-5'
-    # 土曜 7時半ごろ（金曜のニューヨーク市場の終値）
-    - cron: '30 22 * * 5'
+    # 日本時間の平日 8〜20時に1時間おき（毎時23分ごろ）＋土曜 7時23分ごろ（金曜のニューヨーク市場の終値）
+    # GitHub は混雑時に予定の実行を飛ばすことがあるため、多めに予定を入れています。
+    # COMEX の取得回数は server/lib.mjs で月の無料枠に収まるよう調整し、JX建値は毎回確認します。
+    - cron: '23 23 * * 0-4'        # 月〜金 8時
+    - cron: '23 0-11 * * 1-5'      # 月〜金 9〜20時
+    - cron: '23 22 * * 5'          # 土曜 7時
   workflow_dispatch: # 「Run workflow」で手動実行
 
 permissions:
@@ -28,13 +28,14 @@ jobs:
         with:
           node-version: 22
 
-      - name: 価格を取得して data/cu.json を更新
+      - name: 銅相場とJX建値を取得して data/cu.json を更新
         env:
           METALCHARTS_API_KEY: ${{ secrets.METALCHARTS_API_KEY }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
         run: node server/fetch.mjs
 
       - name: 変更をコミット
+        if: always() # 片方の取得に失敗しても、成功した方は保存する
         run: |
           if git diff --quiet -- data/cu.json; then
             echo "変更なし"
