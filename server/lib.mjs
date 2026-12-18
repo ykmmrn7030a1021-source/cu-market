@@ -15,6 +15,7 @@ export const KG_PER_UNIT = {
 export const HISTORY_MAX = 600; // 2時間おきで約3か月分
 export const MONTHLY_LIMIT = 200; // MetalCharts 無料枠（月）
 export const MONTHLY_BUDGET = 185; // 手動実行の余裕を残して、自動取得はここで止める
+export const PACE_MARGIN = 12; // 経過日数に応じた配分に上乗せする回数
 export const ATTRIBUTION = 'Metal prices by MetalCharts (https://metalcharts.org)';
 
 const round = (v, d) => Math.round(v * 10 ** d) / 10 ** d;
@@ -109,6 +110,7 @@ export function merge(prev, quote, now) {
     latest,
     history,
     usage: prev?.usage ?? { month: utcMonth(now), calls: 0, limit: MONTHLY_LIMIT },
+    jx: prev?.jx ?? null,
     attribution: ATTRIBUTION,
   };
 }
@@ -120,7 +122,22 @@ export function currentUsage(prev, now) {
   return u && u.month === month ? { month, calls: u.calls ?? 0, limit: MONTHLY_LIMIT } : { month, calls: 0, limit: MONTHLY_LIMIT };
 }
 
-/** 自動取得してよいか（手動実行は force で枠いっぱいまで） */
-export function canCall(usage, force = false) {
-  return usage.calls < (force ? MONTHLY_LIMIT : MONTHLY_BUDGET);
+/**
+ * 自動取得してよいか。
+ * 月の上限（185回）を、その月の経過日数に応じて少しずつ使う（月末に枠が尽きないようにするため）。
+ * 手動実行（force）は無料枠（200回）いっぱいまで使える。
+ */
+export function canCall(usage, force = false, now = new Date()) {
+  if (force) return usage.calls < MONTHLY_LIMIT;
+  return usage.calls < allowedSoFar(now);
+}
+
+/** その時点までに使ってよい回数（月初でも少し余裕を持たせる） */
+export function allowedSoFar(now) {
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const start = Date.UTC(y, m, 1);
+  const end = Date.UTC(y, m + 1, 1);
+  const elapsed = (now.getTime() - start) / (end - start);
+  return Math.min(MONTHLY_BUDGET, Math.ceil(MONTHLY_BUDGET * elapsed) + PACE_MARGIN);
 }
