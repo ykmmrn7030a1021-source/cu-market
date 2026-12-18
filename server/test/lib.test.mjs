@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  HISTORY_MAX, MONTHLY_BUDGET, canCall, currentUsage, findPrevClose, jstDate, merge, parseQuote,
+  HISTORY_MAX, MONTHLY_BUDGET, allowedSoFar, canCall, currentUsage, findPrevClose, jstDate, merge, parseQuote,
 } from '../lib.mjs';
 
 // 料金ページ・ドキュメントの項目どおりの応答（currency=JPY 指定時）
@@ -112,8 +112,30 @@ test('月ごとの取得回数と上限', () => {
   assert.deepEqual(currentUsage({ usage: { month: '2026-12', calls: 40 } }, now), { month: '2026-12', calls: 40, limit: 200 });
   // 月が変わったら 0 から
   assert.equal(currentUsage({ usage: { month: '2026-11', calls: 190 } }, now).calls, 0);
-  assert.equal(canCall({ calls: MONTHLY_BUDGET - 1 }), true);
-  assert.equal(canCall({ calls: MONTHLY_BUDGET }), false);
-  assert.equal(canCall({ calls: MONTHLY_BUDGET }, true), true);
+  const endOfMonth = new Date('2026-12-31T23:00:00Z');
+  assert.equal(canCall({ calls: MONTHLY_BUDGET - 1 }, false, endOfMonth), true);
+  assert.equal(canCall({ calls: MONTHLY_BUDGET }, false, endOfMonth), false);
+  assert.equal(canCall({ calls: MONTHLY_BUDGET }, true, endOfMonth), true);
   assert.equal(canCall({ calls: 200 }, true), false);
+});
+
+test('月の配分：経過日数に応じて少しずつ使う', () => {
+  // 月初でも余裕分（12回）は使える
+  assert.equal(allowedSoFar(new Date('2026-12-01T00:00:00Z')), 12);
+  // 月の半ば（12/16 12:00 UTC）なら 185 × 半分 ＋ 12
+  assert.equal(allowedSoFar(new Date('2026-12-16T12:00:00Z')), Math.ceil(185 * 0.5) + 12);
+  // 月末は上限 185 回まで
+  assert.equal(allowedSoFar(new Date('2026-12-31T23:59:00Z')), 185);
+  // 2月（28日）も同じ考え方
+  assert.equal(allowedSoFar(new Date('2027-02-15T00:00:00Z')), Math.ceil(185 * 0.5) + 12);
+  // 配分に達したら自動取得は止まる
+  const mid = new Date('2026-12-16T12:00:00Z');
+  assert.equal(canCall({ calls: 104 }, false, mid), true);
+  assert.equal(canCall({ calls: 105 }, false, mid), false);
+});
+
+test('merge は JX建値の情報を引き継ぐ', () => {
+  const jx = { date: '2026-12-18', price: 2030000 };
+  const d = merge({ history: [], jx }, parseQuote(sample()), new Date('2026-12-18T05:01:00Z'));
+  assert.deepEqual(d.jx, jx);
 });
