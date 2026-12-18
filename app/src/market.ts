@@ -18,12 +18,24 @@ export type Latest = Point & {
   prevClose: { at: string; jpyPerKg: number } | null;
 };
 
+/** JX金属の銅建値（円/トン） */
+export type JxRevision = { date: string /* YYYY-MM-DD */; price: number };
+
+export type Jx = JxRevision & {
+  change: number | null; // 前回改定比（円/トン）
+  prevDate: string | null;
+  fetchedAt: string;
+  revisions: JxRevision[]; // 新しい順
+};
+
 export type MarketData = {
   version: number;
   updatedAt: string | null; // サーバーが取得した時刻
   latest: Latest | null;
   history: Point[]; // 新しい順
   attribution?: string;
+  /** JX金属の銅建値（まだ取得していなければ null） */
+  jx: Jx | null;
   /** スマホで読み込んだ時刻 */
   fetchedAt: string;
 };
@@ -32,6 +44,24 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 
 function isPoint(p: any): p is Point {
   return p && typeof p.at === 'string' && isNum(p.jpyPerKg) && isNum(p.usdPerLb) && isNum(p.usdJpy);
+}
+
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isRevision = (r: any): r is JxRevision => r && isDate(r.date) && isNum(r.price) && r.price > 0;
+
+function parseJx(raw: unknown): Jx | null {
+  if (!isRevision(raw)) return null;
+  const j: any = raw;
+  const revisions = Array.isArray(j.revisions) ? j.revisions.filter(isRevision) : [];
+  revisions.sort((a: JxRevision, b: JxRevision) => (a.date < b.date ? 1 : -1));
+  return {
+    date: j.date,
+    price: j.price,
+    change: isNum(j.change) ? j.change : null,
+    prevDate: isDate(j.prevDate) ? j.prevDate : null,
+    fetchedAt: typeof j.fetchedAt === 'string' ? j.fetchedAt : '',
+    revisions,
+  };
 }
 
 /** 受け取った JSON を確かめて、表示に使える形にする */
@@ -58,6 +88,7 @@ export function parseMarket(json: any, fetchedAt = new Date()): MarketData {
       : null,
     history,
     attribution: json.attribution,
+    jx: parseJx(json.jx),
     fetchedAt: fetchedAt.toISOString(),
   };
 }
@@ -132,6 +163,30 @@ export function fmtTime(iso: string): string {
 export function fmtMd(isoDate: string): string {
   const [, m, d] = isoDate.slice(0, 10).split('-').map(Number);
   return `${m}/${d}`;
+}
+
+/** 2,030,000（円/トン） */
+export const fmtYen = (v: number) => nf0.format(v);
+/** 建値の円/kg（建値は1,000円/トン単位なので整数）2,030 */
+export const fmtJxKg = (pricePerTon: number) => nf0.format(Math.round(pricePerTon / 1000));
+
+/** 前回比 ▲70,000（円/トン） */
+export function fmtJxChange(change: number | null): string {
+  if (change === null) return '前回比 —';
+  if (change === 0) return '前回比 ±0';
+  return `前回比 ${change > 0 ? '▲' : '▼'}${nf0.format(Math.abs(change))}`;
+}
+
+/** 12月18日(金) */
+export function fmtDateJa(isoDate: string): string {
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  const wd = WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${m}月${d}日(${wd})`;
+}
+
+/** 日本時間の今日（YYYY-MM-DD） */
+export function todayJst(now = new Date()): string {
+  return new Date(now.getTime() + 9 * 3600e3).toISOString().slice(0, 10);
 }
 
 /** 価格の時刻から何時間たったか（古いデータに注意を出すため） */

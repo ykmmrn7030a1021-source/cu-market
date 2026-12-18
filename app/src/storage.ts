@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MarketData, fetchMarket } from './market';
 
-const KEY = 'cumarket:data:v1';
+const KEY = 'cumarket:data:v2';
 
 export async function loadCached(): Promise<MarketData | null> {
   try {
