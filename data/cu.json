@@ -1,22 +1,28 @@
 {
  "version": 1,
- "updatedAt": "2026-12-30T15:21:28.852Z",
+ "updatedAt": "2026-12-31T03:44:22.128Z",
  "latest": {
-  "at": "2026-12-30T15:21:14.187Z",
-  "jpyPerKg": 1964.1,
-  "usdPerLb": 5.4728,
-  "usdJpy": 162.79,
-  "fxDate": "2026-12-29",
+  "at": "2026-12-31T03:43:41.304Z",
+  "jpyPerKg": 2259.9,
+  "usdPerLb": 6.3069,
+  "usdJpy": 162.53,
+  "fxDate": "2026-12-30",
   "exchange": "COMEX",
   "stale": false,
-  "change": 8.5,
-  "changePct": 0.43,
+  "change": 304.3,
+  "changePct": 15.56,
   "prevClose": {
    "at": "2026-12-30T06:53:39.459Z",
    "jpyPerKg": 1955.6
   }
  },
  "history": [
+  {
+   "at": "2026-12-31T03:43:41.304Z",
+   "jpyPerKg": 2259.9,
+   "usdPerLb": 6.3069,
+   "usdJpy": 162.53
+  },
   {
    "at": "2026-12-30T15:21:14.187Z",
    "jpyPerKg": 1964.1,
@@ -332,7 +338,7 @@
  ],
  "usage": {
   "month": "2026-12",
-  "calls": 52,
+  "calls": 53,
   "limit": 200
  },
  "jx": {
